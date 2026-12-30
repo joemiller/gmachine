@@ -1,3 +1,5 @@
+version: 2
+
 project_name: gmachine
 
 builds:
@@ -32,7 +34,7 @@ builds:
 archives:
   # binary-only releases - all platforms
   - id: binaries
-    format: binary
+    formats: [binary]
     name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
   # archive releases containing: binary, readme, and license. tarballs (macos, linux), zip (windows)
   - id: archives
@@ -44,13 +46,13 @@ archives:
       {{- else }}{{ .Arch }}{{ end }}
     format_overrides:
       - goos: windows
-        format: zip
+        formats: [zip]
 
 checksum:
   name_template: "checksums.txt"
 
 snapshot:
-  name_template: "{{ .Tag }}-next"
+  version_template: "{{ .Tag }}-next"
 
 changelog:
   sort: asc
@@ -62,16 +64,3 @@ changelog:
       - "ci skip"
       - Merge pull request
       - Merge branch
-
-brews:
-  - ids:
-      - archives
-    repository:
-      owner: joemiller
-      name: homebrew-taps
-    commit_author:
-      name: joe miller
-      email: gmachine@joemiller.me
-    folder: Formula
-    homepage: "https://github.com/joemiller/gmachine"
-    description: "Manage cloud machines on Google Cloud Platform"

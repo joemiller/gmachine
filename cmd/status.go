@@ -92,7 +92,7 @@ func status(cmd *cobra.Command, args []string) error {
 			}
 
 			gsa := ""
-			if meta.ServiceAccounts != nil && len(meta.ServiceAccounts) > 0 {
+			if len(meta.ServiceAccounts) > 0 {
 				// XXX: just the first one. I am not sure you can assign multiple to a VM? if so, probably uncommon
 				gsa = meta.ServiceAccounts[0].Email
 			}

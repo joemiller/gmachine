@@ -1,27 +1,30 @@
 name: main
 on:
   push:
-    tags-ignore:
-      - '*'
     branches:
-      - '**'
+      - main
+  pull_request:
 
-# TODO: break this up into separate workflows for a more idiomatic GHA setup. anything that is doing "if branch" is a candidate
+permissions: {}
 
 jobs:
   test:
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' && !contains(toJson(github.event.commits), '[ci skip]') && !contains(toJson(github.event.commits), '[skip ci]')
     steps:
-      - uses: actions/checkout@v3
-      - uses: actions/setup-go@v4
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
-          cache: true
-      - uses: golangci/golangci-lint-action@v3
-      - name: install goreleaser
-        uses: goreleaser/goreleaser-action@v5
+          cache: false
+      - uses: golangci/golangci-lint-action@v9.3.0
         with:
+          version: v2.16.0
+      - name: Install GoReleaser
+        uses: goreleaser/goreleaser-action@v7.3.0
+        with:
+          version: v2.20.7
           install-only: true
       - run: make lint
         shell: bash
@@ -34,14 +37,17 @@ jobs:
     if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
-      - uses: actions/setup-go@v4
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
-          cache: true
-      - name: install goreleaser
-        uses: goreleaser/goreleaser-action@v5
+          cache: false
+      - name: Install GoReleaser
+        uses: goreleaser/goreleaser-action@v7.3.0
         with:
+          version: v2.20.7
           install-only: true
       - run: make snapshot
 
@@ -50,25 +56,49 @@ jobs:
     # only create a release on main builds:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the release and its tag
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7.0.1
         with:
+          # autotag and the changelog need all tags and history
           fetch-depth: 0
-      - uses: actions/setup-go@v4
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
-          cache: true
-      - name: install goreleaser
-        uses: goreleaser/goreleaser-action@v5
+          cache: false
+      - name: Install GoReleaser
+        uses: goreleaser/goreleaser-action@v7.3.0
         with:
+          version: v2.20.7
           install-only: true
       - name: run autotag to increment version
+        env:
+          AUTOTAG_VERSION: v1.4.3
+          AUTOTAG_SHA256: 85e7ec97d732800bb838085fd3f2e19b2aa2ee3a8da0db7fd0aaf4113a279f3a
         run: |
-          curl -sL https://git.io/autotag-install | sudo sh -s -- -b /usr/local/bin
-          autotag
+          curl -fsSLo "$RUNNER_TEMP/autotag" \
+            "https://github.com/autotag-dev/autotag/releases/download/${AUTOTAG_VERSION}/autotag_linux_amd64"
+          echo "${AUTOTAG_SHA256}  $RUNNER_TEMP/autotag" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/autotag"
+          "$RUNNER_TEMP/autotag"
       - name: build and push release artifacts
         env:
-          GITHUB_TOKEN: ${{ secrets.BREW_GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           make deps
           make release
+
+  # The one required check. GitHub counts a skipped job as passed, so this job
+  # checks the results. Only release-test is skipped, and only on main.
+  ci:
+    needs: [test, release-test]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - if: >-
+          contains(needs.*.result, 'failure') ||
+          contains(needs.*.result, 'cancelled') ||
+          (github.ref != 'refs/heads/main' && contains(needs.*.result, 'skipped'))
+        run: exit 1
