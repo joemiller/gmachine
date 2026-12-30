@@ -31,7 +31,7 @@ func list(cmd *cobra.Command, _ []string) error {
 
 	for _, m := range cfg.Machines {
 		encrypted := false
-		if m.CSEK != nil && len(m.CSEK) > 0 {
+		if len(m.CSEK) > 0 {
 			encrypted = true
 		}
 		cmd.Printf("%s (%s, %s, %s, encrypted: %t)\n", m.Name, m.Account, m.Project, m.Zone, encrypted)
